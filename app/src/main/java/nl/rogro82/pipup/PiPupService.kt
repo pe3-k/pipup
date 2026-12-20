@@ -11,6 +11,7 @@ import android.os.IBinder
 import android.support.v4.app.NotificationCompat
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -115,7 +116,18 @@ class PiPupService : Service(), WebServer.Handler {
 
             mOverlay = when (val overlay = mOverlay) {
                 is FrameLayout -> overlay
-                else -> FrameLayout(this).apply {
+                else -> object : FrameLayout(this) {
+                    // Back on the remote closes the popup while it is shown
+                    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                            if (event.action == KeyEvent.ACTION_UP) {
+                                removePopup(true)
+                            }
+                            return true
+                        }
+                        return super.dispatchKeyEvent(event)
+                    }
+                }.apply {
 
                     setPadding(20, 20, 20, 20)
 
@@ -128,7 +140,7 @@ class PiPupService : Service(), WebServer.Handler {
                         WindowManager.LayoutParams.MATCH_PARENT,
                         WindowManager.LayoutParams.MATCH_PARENT,
                         layoutFlags,
-                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                         PixelFormat.TRANSLUCENT
                     )
 
