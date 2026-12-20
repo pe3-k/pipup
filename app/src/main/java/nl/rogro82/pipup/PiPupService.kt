@@ -102,6 +102,14 @@ class PiPupService : Service(), WebServer.Handler {
         }
     }
 
+    private fun gravityFor(position: PopupProps.Position): Int = when(position) {
+        PopupProps.Position.TopRight -> Gravity.TOP or Gravity.END
+        PopupProps.Position.TopLeft -> Gravity.TOP or Gravity.START
+        PopupProps.Position.BottomRight -> Gravity.BOTTOM or Gravity.END
+        PopupProps.Position.BottomLeft -> Gravity.BOTTOM or Gravity.START
+        PopupProps.Position.Center -> Gravity.CENTER
+    }
+
     @Suppress("DEPRECATION")
     private fun createPopup(popup: PopupProps) {
         try {
@@ -115,7 +123,12 @@ class PiPupService : Service(), WebServer.Handler {
             // create or reuse the current overlay
 
             mOverlay = when (val overlay = mOverlay) {
-                is FrameLayout -> overlay
+                is FrameLayout -> overlay.also {
+                    val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                    val lp = it.layoutParams as WindowManager.LayoutParams
+                    lp.gravity = gravityFor(popup.position)
+                    wm.updateViewLayout(it, lp)
+                }
                 else -> object : FrameLayout(this) {
                     // Back on the remote closes the popup while it is shown
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -137,12 +150,14 @@ class PiPupService : Service(), WebServer.Handler {
                     }
 
                     val params = WindowManager.LayoutParams(
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
                         layoutFlags,
                         WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                         PixelFormat.TRANSLUCENT
                     )
+
+                    params.gravity = gravityFor(popup.position)
 
                     val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
                     wm.addView(this, params)
